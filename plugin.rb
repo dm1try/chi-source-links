@@ -6,38 +6,38 @@ require "uri"
 require "samagotchi/git_env"
 
 # An after_turn (and question_asked) hook that links the source refs the
-# model's answer mentions — a JIRA ticket, a GitHub issue, an internal wiki page. In the
-# web, each ref in the answer becomes a link (`[JIRA-123](https://…)`,
-# through event[:present]: display only, the model's text stays as it was,
-# and it survives a reload). Every UI also gets one line right after the
-# turn, the terminals' only view of the links (marked fallback_for:
-# :display when the answer links every URL it names, so the web with
-# markdown on leaves it out; needs chi 0.35.0):
+# model's answer mentions — a ticket, an issue, an internal wiki page. In the
+# web, each ref in the answer becomes a link (`[DEMO-123](https://…)`,
+# through the host's presentation event: display only, the model's text stays
+# as it was, and it survives a reload). Every UI also gets one line right after
+# the turn, the terminals' only view of the links (marked fallback_for:
+# :display when the answer links every URL it names, so the web with markdown
+# on leaves it out; the host supports this):
 #
-#   sources: JIRA JIRA-123 → https://myjira.com/browse/JIRA-123, JIRA JIRA-10 → https://myjira.com/browse/JIRA-10
+#   sources: DEMO DEMO-123 → https://example.com/browse/DEMO-123, DEMO DEMO-10 → https://example.com/browse/DEMO-10
 #
 # Sources are configured patterns (config.yml, `bundles: source-links:`),
-# so JIRA is just the first entry; any source can be added:
+# so DEMO is just the first entry; any source can be added:
 #
 #   bundles:
 #     source-links:
 #       sources:
-#         - name: JIRA
-#           prefix: JIRA              # simple form: \bJIRA-(\d+)\b
-#           base_url: https://myjira.com/browse/
-#         - name: GitHub
-#           pattern: '\bGH-(\d+)\b'   # full form: a regex
-#           url: 'https://github.com/org/repo/issues/{match}'
+#         - name: DEMO
+#           prefix: DEMO              # simple form: \bDEMO-(\d+)\b
+#           base_url: https://example.com/browse/
+#         - name: Example
+#           pattern: '\bEX-(\d+)\b'   # full form: a regex
+#           url: 'https://example.com/org/repo/issues/{match}'
 #           case_insensitive: false   # optional, default false
 #           kind: issue               # optional: the refs' kind (below),
 #                                     # default issue
 #         - name: Issues              # `#12` → this project's repo,
 #                                     # `owner/repo#12` → that repo
 #           pattern: '(?<![\w/&])(?:(?<repo>[A-Za-z0-9][\w-]*/[\w.-]*\w))?#(?<num>\d+)\b'
-#           url: 'https://github.com/{repo}/issues/{num}'
+#           url: 'https://example.com/{repo}/issues/{num}'
 #           remote: origin            # optional: the git remote {repo}/{host}
 #                                     # come from, default origin
-#           remote_host: github.com   # optional: a host or a list; else a
+#           remote_host: example.com   # optional: a host or a list; else a
 #                                     # remote on another host links nothing
 #       max: 10                       # optional: refs per line, default 10
 #       note: false                   # optional: no sources line (the web
@@ -53,7 +53,7 @@ require "samagotchi/git_env"
 # placeholder that can't be filled is not linked; a `{word}` that is none
 # of these stays text (warned at load).
 #
-# Each linked ref is also a ref on the answer (event[:refs], chi 0.61.0):
+# Each linked ref is also a ref on the answer (the host's refs event):
 # its source's `kind:` (a short lowercase word, default "issue"; not
 # "file"), target {id: the ref's text}, label "<name> <ref>", and one
 # action, "Open in <name>", the ref's URL. A URL that isn't http(s) stays a
@@ -69,7 +69,7 @@ require "samagotchi/git_env"
 #
 # The note is not stored in the conversation: it is an event, replayed by a
 # UI with the session's cards (a reload keeps it, after the worker stopped
-# too: cards.json). The links are stored as the answer's display. A ref in
+# too: the session's cards). The links are stored as the answer's display. A ref in
 # code (a `span` or a fenced block) or in a markdown link is not linked in
 # the answer. The hook is inert until sources are configured.
 class SourceLinks
@@ -98,8 +98,8 @@ class SourceLinks
   BUILTIN_PLACEHOLDERS = %w[match repo host].freeze
   # A source's refs' kind, unless its `kind:` says another.
   DEFAULT_KIND = "issue"
-  # What event[:refs] takes (chi's docs/hooks.md, "Refs on the answer"): a
-  # ref over a limit is refused whole, so ours are made to fit.
+  # What the host's refs event takes: a ref over a limit is refused whole,
+  # so ours are made to fit.
   REF_KIND = /\A[a-z][a-z0-9_-]{0,31}\z/
   MAX_REF_LABEL = 200
   MAX_ACTION_LABEL = 100
@@ -189,7 +189,7 @@ class SourceLinks
   # Links the refs in the answer as shown: the model's text unless an
   # earlier hook changed it (then its offsets differ, so it is scanned
   # again). The URLs it linked (downcased, as #collect dedups), or nil when
-  # the display didn't take them (no event[:present], nothing to present, or
+  # the display didn't take them (no presentation event, nothing to present, or
   # the presenter rejected the text).
   def present_links(present, text, hits)
     return nil unless present
@@ -202,7 +202,7 @@ class SourceLinks
 
   # Each ref the answer links (#link's rule: not in code, the first source
   # on a ref) as a ref on the answer, once per text and URL. Independent of
-  # the display (chi pairs it with the shown link by its URL). A URL that
+  # the display (the host pairs it with the shown link by its URL). A URL that
   # isn't http(s) can't be an action: that ref is left out.
   def add_refs(refs, hits)
     return unless refs
@@ -297,7 +297,7 @@ class SourceLinks
 
   # [name, ref, url] for the note: first-occurrence order, deduped by the
   # URL case-insensitively (`#12` and `o/r#12` may name one issue; with
-  # case_insensitive, `JIRA-1` and `jira-1` are one ticket).
+  # case_insensitive, `DEMO-1` and `demo-1` are one ticket).
   def collect(hits)
     seen = {}
     hits.filter_map do |hit|
@@ -416,8 +416,8 @@ class SourceLinks
 
   # A markdown link's label and target ranges, with the target text. A ref in
   # the target is a link destination (skip it); a ref in the label is skipped
-  # only when the target names that same ref — `[JIRA-123](https://x.com/JIRA-123)`
-  # is skipped, while `[fix for JIRA-123](https://github.com/o/r/pull/9)` still
+  # only when the target names that same ref — `[DEMO-123](https://x.com/DEMO-123)`
+  # is skipped, while `[fix for DEMO-123](https://example.com/o/r/pull/9)` still
   # links the ticket.
   def markdown_links(text)
     links = []
@@ -447,11 +447,11 @@ class SourceLinks
 
   # True when the link target names the ref as a whole token: the lookarounds
   # reject a ref character (letter, digit or `-`) immediately before or after
-  # the ref. So `[JIRA-1](…/JIRA-12)` is NOT skipped (the target names
-  # JIRA-12), while `[JIRA-123](…/JIRA-123)` is. Note this is stricter than
-  # the bare-text scan's `\b`, which treats `-` as a boundary: `…/JIRA-1-foo`
+  # the ref. So `[DEMO-1](…/DEMO-12)` is NOT skipped (the target names
+  # DEMO-12), while `[DEMO-123](…/DEMO-123)` is. Note this is stricter than
+  # the bare-text scan's `\b`, which treats `-` as a boundary: `…/DEMO-1-foo`
   # would match there but not here. A case_insensitive source compares
-  # without case too: `[jira-1](…/JIRA-1)` is skipped.
+  # without case too: `[demo-1](…/DEMO-1)` is skipped.
   def target_names_ref?(target, ref, case_insensitive: false)
     escaped = Regexp.escape(ref)
     flags = case_insensitive ? Regexp::IGNORECASE : 0
@@ -459,9 +459,9 @@ class SourceLinks
   end
 
   # A ref glued to URL punctuation is part of a link too, even when the span
-  # scan misses it: `/browse/JIRA-1`, `?key=JIRA-1`, `JIRA-1/foo`. The
+  # scan misses it: `/browse/DEMO-1`, `?key=DEMO-1`, `DEMO-1/foo`. The
   # character right before is `/`, `=` or `?`, or the one right after is `/`.
-  # `:` and `#` are NOT here: `Ticket:JIRA-5` and `#JIRA-123` are ordinary
+  # `:` and `#` are NOT here: `Ticket:DEMO-5` and `#DEMO-123` are ordinary
   # plain-text ways to write a ticket, and a real URL is caught by the span
   # scan anyway.
   def url_adjacent?(text, match)
@@ -652,7 +652,7 @@ class SourceLinks
   end
 
   # A repo path with each `/`-separated segment escaped and the `/` kept
-  # (GitLab's `group/sub/proj`); nil for an empty, `.` or `..` segment, which
+  # (a group/sub/project path); nil for an empty, `.` or `..` segment, which
   # a browser would resolve out of the path.
   def escape_repo(value)
     return nil if value.nil?
@@ -674,11 +674,11 @@ class SourceLinks
   end
 end
 
-# What chi loads: one SourceLinks, built once from config.yml
+# What the host loads: one SourceLinks, built once from config.yml
 # `bundles: source-links:` when the plugin loads, on after_turn and
 # question_asked at priority 90 (its state, the remotes it asked git for,
 # is shared). A raise in the handler is logged and the turn goes on
-# (chi.on's log policy).
+# (the host's log policy).
 class Plugin
   PRIORITY = 90
 
