@@ -2,13 +2,13 @@
 name: source-links
 version: 0.7.2
 scope: system
-description: Links source refs (ticket keys and issue links, …) in the model's answer — inline links in the web, refs in a waiting question's reply, and a one-line note after the turn (note false turns it off); sources are configured patterns
+description: Links source refs (Jira tickets, GitHub issues, …) in the model's answer — inline links in the web, refs in a waiting question's reply, and a one-line note after the turn (note false turns it off); sources are configured patterns
 trust_level: reviewed
 requires_chi: ">= 0.150.0"
 files:
-  source_links.md: sha256:ab1efff11c3bfcbbe4bb358db36ba0e0d7721800e03a8805413bd8a3e41d77d6
+  source_links.md: sha256:c2c8e9c29b3e507fbbe0d7cdb48af0f6b7978254ce3dafee2a1ac7db94cd587f
 plugin:
   file: plugin.rb
-  sha256: sha256:66b385cea278c90809e00755f1f10928d5f1310cb634a07c32660e7f6a6897e9
+  sha256: sha256:0f59ad170893a816b492b792333d862e7263041e8adf105512f8e0defa225aa3
 # config.yml bundles: source-links: (another key warns; an older chi ignores this)
 settings: [sources, max, note]

@@ -3,7 +3,7 @@
 require "samagotchi/testing/rspec"
 
 # The source-links bundle's links and refs on a finished answer, through the
-# bundle test kit's after_turn hook (the host's presentation and refs events),
+# bundle test kit's after_turn hook (chi's event[:present] and event[:refs]),
 # its warnings and where a bare URL ends. The note after the turn is
 # after_turn_spec.rb's.
 RSpec.describe "The source-links bundle on an answer", :bundle do
@@ -239,8 +239,8 @@ RSpec.describe "The source-links bundle on an answer", :bundle do
       expect(ref[:label]).to end_with("…")
     end
 
-    # The host's limits for refs: it would refuse the ref and log it.
-    it "gives the host no ref it would refuse: a URL with userinfo, no host, a bad character or over 2,000 characters" do
+    # chi's limits for refs: it would refuse the ref and log it.
+    it "gives chi no ref it would refuse: a URL with userinfo, no host, a bad character or over 2,000 characters" do
       longest = "https://x.test/#{"a" * (2_000 - "https://x.test/R-1".length)}"
       { "https://u:p@x.test/" => [], "https://x.test@evil.test/" => [], "https:///" => [], "https://x.test/^" => [],
         "#{longest}a" => [], longest => ["#{longest}R-1"] }.each do |base, urls|
